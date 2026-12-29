@@ -56,6 +56,17 @@
       },
       "required": ["seeded", "seededAt"]
     },
+    "AdminOwner": {
+      "title": "AdminOwner",
+      "description": "Identitas pemilik admin AR_2 untuk verifikasi Google Sign-In di hosting statis (Vercel/Netlify/Firebase Hosting).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "claimedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "displayName", "claimedAt"]
+    },
     "StockOpnameRecord": {
       "title": "StockOpnameRecord",
       "description": "Riwayat hasil stok opname fisik dibandingkan stok sistem AR_2.",

@@ -236,9 +236,27 @@ service cloud.firestore {
       allow delete: if isValidId(recordId);
     }
 
+    function isValidAdminOwner(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'claimedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'claimedAt'])
+        && isBoundedString(data.uid, 1, 128)
+        && isBoundedString(data.displayName, 1, 120)
+        && isBoundedString(data.claimedAt, 1, 40);
+    }
+
     match /meta/{docId} {
-      allow get: if isValidId(docId) && docId == 'store_seed';
-      allow create: if isValidId(docId) && docId == 'store_seed' && isValidSeedMeta(incoming());
+      allow get: if isValidId(docId) && (
+        docId == 'store_seed' ||
+        (docId == 'admin_owner' && request.auth != null)
+      );
+      allow create: if isValidId(docId) && (
+        (docId == 'store_seed' && isValidSeedMeta(incoming())) ||
+        (docId == 'admin_owner'
+          && request.auth != null
+          && request.auth.token.email_verified == true
+          && isValidAdminOwner(incoming())
+          && incoming().uid == request.auth.uid)
+      );
     }
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { signOut } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -25,7 +26,7 @@ import {
   buildStarterProducts,
   formatRupiah,
 } from './lib/constants';
-import { OperationType, db, handleFirestoreError, testFirestoreConnection } from './lib/firebase';
+import { OperationType, auth, db, handleFirestoreError, testFirestoreConnection } from './lib/firebase';
 import { CartItem, Order, OrderStatus, Product, ProductCategory, StockOpnameRecord } from './types';
 
 const CART_STORAGE_KEY = 'ar2_cart_v1';
@@ -463,10 +464,14 @@ export default function App() {
                 setAdminUsername('');
                 setView('store');
                 try {
-                  await fetch('/api/admin/logout', {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${tok}` },
-                  });
+                  if (tok?.startsWith('firebase:')) {
+                    await signOut(auth);
+                  } else if (tok) {
+                    await fetch('/api/admin/logout', {
+                      method: 'POST',
+                      headers: { Authorization: `Bearer ${tok}` },
+                    });
+                  }
                 } catch {
                   // ignore logout network errors
                 }

@@ -17,8 +17,9 @@ Gunakan tombol **Share** di AI Studio untuk membagikan link aplikasi tanpa perlu
 2. Jalankan `npx firebase-tools login` lalu `npx firebase-tools deploy --only hosting`.
 3. Konfigurasi hosting sudah tersedia di `firebase.json`.
 
-## Catatan Keamanan Login Admin
-Endpoint login admin (`/api/admin/*`) berjalan pada server Express (`server.ts`). Jika di-deploy ke hosting yang mendukung backend Node.js (seperti Render free tier / Railway), atur environment variable berikut:
-- `ADMIN_USERNAME` (contoh: `herti`)
-- `ADMIN_PASSWORD` (password admin Anda)
-- `SESSION_SECRET` (string acak panjang untuk tanda tangan token sesi)
+## Catatan Login Admin di Vercel / Netlify / Firebase Hosting
+Login admin sekarang **otomatis menggunakan Firebase Google Sign-In** saat di-deploy di hosting statis (Vercel, Netlify, Cloudflare Pages, atau Firebase Hosting) tanpa memerlukan server backend:
+1. Akun Google pertama yang masuk akan otomatis dikunci sebagai pemilik admin di Firestore (`meta/admin_owner`).
+2. Pastikan domain publik Anda (contoh: `ra-2.vercel.app`) ditambahkan di **Firebase Console → Authentication → Settings → Authorized domains** agar popup login Google diizinkan.
+
+Jika dijalankan di lingkungan server Node.js / AI Studio, login username/password (`/api/admin/*`) juga tetap tersedia dengan environment variable opsional `ADMIN_USERNAME`, `ADMIN_PASSWORD`, dan `SESSION_SECRET`.
