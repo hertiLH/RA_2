@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Produk katalog toko AR_2 yang tersinkronisasi secara real-time antara Admin dan halaman pelanggan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Makanan", "Fashion", "Minuman", "Aksesoris", "Kebutuhan Rumah Tangga", "Lainnya"] },
+        "price": { "type": "number", "description": "Harga jual dalam Rupiah" },
+        "originalPrice": { "type": "number", "description": "Harga normal sebelum diskon (opsional)" },
+        "costPrice": { "type": "number", "description": "Harga modal / HPP per unit untuk laporan laba (opsional)" },
+        "stock": { "type": "number", "description": "Jumlah stok tersedia" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 600000 },
+        "fallbackMotif": { "type": "string", "enum": ["beanie", "coffee", "totebag", "giftbox", "generic"] },
+        "customOptions": { "type": "array", "description": "Daftar opsi varian produk buatan admin (maksimal 20)" },
+        "variants": { "type": "array", "description": "Daftar ukuran dan harga berbeda untuk nama barang yang sama (maksimal 20)" },
+        "isBestseller": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name", "category", "price", "stock", "description", "imageUrl", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan pelanggan AR_2 yang otomatis muncul dan terupdate di dashboard admin secara real-time.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "phone": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "paymentMethod": { "type": "string", "enum": ["QRIS", "Transfer Bank", "COD"] },
+        "bankAccount": { "type": "string", "maxLength": 80 },
+        "promoCode": { "type": "string", "maxLength": 40 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "total": { "type": "number" },
+        "items": { "type": "array", "description": "Daftar ringkasan barang yang dipesan (maksimal 50 item)" },
+        "status": { "type": "string", "enum": ["Menunggu", "Diterima", "Preorder", "Diproses", "Dikirim", "Selesai", "Dibatalkan"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "customerName", "phone", "address", "paymentMethod", "subtotal", "discount", "shippingFee", "total", "items", "status", "createdAt"]
+    },
+    "StoreSeedMeta": {
+      "title": "StoreSeedMeta",
+      "description": "Penanda inisialisasi awal katalog AR_2 agar seeding hanya berjalan satu kali.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seeded", "seededAt"]
+    },
+    "StockOpnameRecord": {
+      "title": "StockOpnameRecord",
+      "description": "Riwayat hasil stok opname fisik dibandingkan stok sistem AR_2.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opnameDate": { "type": "string", "maxLength": 40 },
+        "checkerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "totalSku": { "type": "number" },
+        "mismatchCount": { "type": "number" },
+        "totalDiffUnits": { "type": "number" },
+        "totalDiffValue": { "type": "number" },
+        "appliedToCatalog": { "type": "boolean" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "opnameDate", "checkerName", "totalSku", "mismatchCount", "totalDiffUnits", "totalDiffValue", "appliedToCatalog", "items", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Katalog produk toko AR_2 dengan sinkronisasi real-time."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Data pesanan masuk dan rekapan pemesanan AR_2."
+    },
+    "/stockOpname/{recordId}": {
+      "schema": { "$ref": "#/entities/StockOpnameRecord" },
+      "description": "Riwayat laporan stok opname AR_2."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/StoreSeedMeta" },
+      "description": "Metadata internal toko seperti status seeding awal."
+    }
+  }
+}

@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['Makanan', 'Fashion', 'Minuman', 'Aksesoris', 'Kebutuhan Rumah Tangga', 'Lainnya'];
+    }
+
+    function isValidMotif(motif) {
+      return motif in ['beanie', 'coffee', 'totebag', 'giftbox', 'generic'];
+    }
+
+    function isValidPaymentMethod(pm) {
+      return pm in ['QRIS', 'Transfer Bank', 'COD'];
+    }
+
+    function isValidOrderStatus(st) {
+      return st in ['Diproses', 'Dikirim', 'Selesai'];
+    }
+
+    function isValidProduct(data) {
+      let allowedKeys = [
+        'id',
+        'name',
+        'category',
+        'price',
+        'originalPrice',
+        'costPrice',
+        'stock',
+        'description',
+        'imageUrl',
+        'fallbackMotif',
+        'customOptions',
+        'variants',
+        'isBestseller',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'id',
+        'name',
+        'category',
+        'price',
+        'stock',
+        'description',
+        'imageUrl',
+        'createdAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.id)
+        && isBoundedString(data.name, 1, 140)
+        && isValidCategory(data.category)
+        && data.price is number && data.price >= 0 && data.price <= 100000000
+        && (!('originalPrice' in data) || (data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 100000000))
+        && (!('costPrice' in data) || (data.costPrice is number && data.costPrice >= 0 && data.costPrice <= 100000000))
+        && data.stock is number && data.stock >= 0 && data.stock <= 1000000
+        && isBoundedString(data.description, 0, 2000)
+        && isBoundedString(data.imageUrl, 0, 600000)
+        && (!('fallbackMotif' in data) || isValidMotif(data.fallbackMotif))
+        && (!('customOptions' in data) || (data.customOptions is list && data.customOptions.size() <= 20 && (data.customOptions.size() == 0 || data.customOptions[0] is string)))
+        && (!('variants' in data) || (data.variants is list && data.variants.size() <= 20 && (data.variants.size() == 0 || data.variants[0] is map)))
+        && (!('isBestseller' in data) || data.isBestseller is bool)
+        && isBoundedString(data.createdAt, 1, 40)
+        && (!('updatedAt' in data) || isBoundedString(data.updatedAt, 1, 40));
+    }
+
+    function isValidOrder(data) {
+      let allowedKeys = [
+        'id',
+        'customerName',
+        'phone',
+        'address',
+        'paymentMethod',
+        'bankAccount',
+        'promoCode',
+        'subtotal',
+        'discount',
+        'shippingFee',
+        'total',
+        'items',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'id',
+        'customerName',
+        'phone',
+        'address',
+        'paymentMethod',
+        'subtotal',
+        'discount',
+        'shippingFee',
+        'total',
+        'items',
+        'status',
+        'createdAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.id)
+        && isBoundedString(data.customerName, 1, 140)
+        && isBoundedString(data.phone, 1, 40)
+        && isBoundedString(data.address, 1, 600)
+        && isValidPaymentMethod(data.paymentMethod)
+        && (!('bankAccount' in data) || isBoundedString(data.bankAccount, 0, 80))
+        && (!('promoCode' in data) || isBoundedString(data.promoCode, 0, 40))
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000000
+        && data.discount is number && data.discount >= 0 && data.discount <= 1000000000
+        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000000
+        && data.total is number && data.total >= 0 && data.total <= 1000000000
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map
+        && isValidOrderStatus(data.status)
+        && isBoundedString(data.createdAt, 1, 40)
+        && (!('updatedAt' in data) || isBoundedString(data.updatedAt, 1, 40));
+    }
+
+    function isValidSeedMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededAt'])
+        && data.keys().hasOnly(['seeded', 'seededAt'])
+        && data.seeded is bool
+        && isBoundedString(data.seededAt, 1, 40);
+    }
+
+    // Storefront products catalog (publicly readable; strictly schema-validated writes for instant admin sync)
+    // Review and restrict write access with Firebase Auth RBAC before broad public production launch.
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId;
+      allow update: if isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'category',
+          'price',
+          'originalPrice',
+          'costPrice',
+          'stock',
+          'description',
+          'imageUrl',
+          'fallbackMotif',
+          'customOptions',
+          'variants',
+          'isBestseller',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(productId);
+    }
+
+    // Customer orders & admin order recaps
+    // Review and restrict read/update/delete access with Firebase Auth RBAC before broad public production launch.
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if true;
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == orderId;
+      allow update: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName',
+          'phone',
+          'address',
+          'paymentMethod',
+          'bankAccount',
+          'promoCode',
+          'subtotal',
+          'discount',
+          'shippingFee',
+          'total',
+          'items',
+          'status',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(orderId);
+    }
+
+    function isValidStockOpname(data) {
+      let keys = [
+        'id',
+        'opnameDate',
+        'checkerName',
+        'totalSku',
+        'mismatchCount',
+        'totalDiffUnits',
+        'totalDiffValue',
+        'appliedToCatalog',
+        'items',
+        'createdAt'
+      ];
+      return data.keys().hasAll(keys)
+        && data.keys().hasOnly(keys)
+        && isValidId(data.id)
+        && isBoundedString(data.opnameDate, 1, 40)
+        && isBoundedString(data.checkerName, 1, 100)
+        && data.totalSku is number && data.totalSku >= 0 && data.totalSku <= 500
+        && data.mismatchCount is number && data.mismatchCount >= 0 && data.mismatchCount <= 500
+        && data.totalDiffUnits is number
+        && data.totalDiffValue is number
+        && data.appliedToCatalog is bool
+        && data.items is list && data.items.size() <= 200 && (data.items.size() == 0 || data.items[0] is map)
+        && isBoundedString(data.createdAt, 1, 40);
+    }
+
+    // Stock opname history records
+    match /stockOpname/{recordId} {
+      allow get: if isValidId(recordId);
+      allow list: if true;
+      allow create: if isValidId(recordId)
+        && isValidStockOpname(incoming())
+        && incoming().id == recordId;
+      allow delete: if isValidId(recordId);
+    }
+
+    // One-time seed sentinel document
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && docId == 'store_seed';
+      allow create: if isValidId(docId) && docId == 'store_seed' && isValidSeedMeta(incoming());
+    }
+  }
+}

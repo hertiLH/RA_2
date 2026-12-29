@@ -1,0 +1,6 @@
+{
+  "name": "AR_2",
+  "description": "Upgrade gayamu tanpa harus bayar mahal. Toko online modern untuk fashion, makanan, minuman, dan aksesoris pilihan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
